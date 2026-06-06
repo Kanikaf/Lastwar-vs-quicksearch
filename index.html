@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>連盟 クイックサーチ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+:root {
+  --bg:      #080b10;
+  --bg2:     #0d1119;
+  --bg3:     #131926;
+  --border:  #1e2535;
+  --border2: #263044;
+  --text:    #d8dde8;
+  --muted:   #5a6480;
+  --accent:  #00c8ff;
+  --accent2: #00ffb0;
+  --warn:    #ffb938;
+  --danger:  #ff4d6a;
+  --tank:    #4d9fff;
+  --air:     #3de8a0;
+  --rocket:  #ffaa33;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans JP', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── ノイズ背景 ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image:
+    radial-gradient(ellipse 60% 40% at 80% 20%, #00c8ff08 0%, transparent 60%),
+    radial-gradient(ellipse 40% 60% at 10% 80%, #00ffb008 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.wrap { position: relative; z-index: 1; max-width: 680px; margin: 0 auto; padding: 32px 20px 60px; }
+
+/* ── ヘッダー ── */
+.hdr { margin-bottom: 36px; }
+.hdr-top { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.hdr-title {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 28px; font-weight: 700;
+  letter-spacing: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.hdr-sub { font-size: 12px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.hdr-line {
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent2) 40%, transparent 100%);
+  margin-top: 10px; opacity: 0.4;
+}
+
+/* ── 認証画面 ── */
+#authScreen {
+  position: fixed; inset: 0; z-index: 100;
+  background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+}
+.auth-box {
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-top: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 40px 32px;
+  width: 300px;
+  text-align: center;
+}
+.auth-icon { font-size: 40px; margin-bottom: 14px; }
+.auth-title { font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; color: #fff; letter-spacing: 2px; margin-bottom: 4px; }
+.auth-sub { font-size: 12px; color: var(--muted); margin-bottom: 24px; }
+.auth-input {
+  width: 100%; padding: 10px 14px;
+  background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px;
+  color: var(--text); font-size: 14px; text-align: center;
+  letter-spacing: 2px; outline: none; margin-bottom: 10px;
+  transition: border-color 0.2s;
+}
+.auth-input:focus { border-color: var(--accent); }
+.auth-err { color: var(--danger); font-size: 11px; min-height: 16px; margin-bottom: 8px; }
+.auth-btn {
+  width: 100%; padding: 10px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border: none; border-radius: 8px;
+  color: #080b10; font-size: 14px; font-weight: 700;
+  letter-spacing: 1px; cursor: pointer;
+  transition: opacity 0.15s;
+}
+.auth-btn:hover { opacity: 0.85; }
+
+/* ── 検索ボックス ── */
+.search-wrap { position: relative; margin-bottom: 28px; }
+.search-input {
+  width: 100%; padding: 14px 50px 14px 20px;
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 16px; font-family: 'Rajdhani', sans-serif; font-weight: 600; letter-spacing: 3px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px #00c8ff18;
+}
+.search-input::placeholder { color: var(--muted); font-size: 13px; letter-spacing: 1px; font-weight: 400; }
+.search-icon {
+  position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+  font-size: 18px; color: var(--muted); pointer-events: none;
+}
+
+/* ── サジェスト ── */
+.suggest-list {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20;
+  background: var(--bg2); border: 1px solid var(--border2); border-radius: 10px;
+  overflow: hidden; display: none;
+  box-shadow: 0 8px 32px #00000060;
+}
+.suggest-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; cursor: pointer; border-bottom: 1px solid var(--border);
+  transition: background 0.1s;
+}
+.suggest-item:last-child { border-bottom: none; }
+.suggest-item:hover { background: #00c8ff0a; }
+.sug-tag { font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 2px; color: var(--accent); }
+.sug-zone { font-size: 11px; color: var(--muted); }
+
+/* ── 結果パネル ── */
+#result { display: none; animation: fadeUp 0.25s ease; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── 連盟ヘッダーカード ── */
+.alliance-card {
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.alliance-card-top {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 14px;
+}
+.alliance-tag-big {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 30px; font-weight: 700; letter-spacing: 3px;
+  color: var(--accent);
+}
+.alliance-zone-badge {
+  font-size: 11px; padding: 3px 10px;
+  border-radius: 20px;
+  background: #00c8ff12; border: 1px solid #00c8ff30;
+  color: var(--accent); font-weight: 600; letter-spacing: 1px;
+}
+.alliance-ranker-count {
+  margin-left: auto; font-size: 12px; color: var(--muted);
+}
+.alliance-ranker-count span { color: var(--text); font-weight: 700; font-size: 16px; }
+
+/* ── 指揮官リスト ── */
+.ranker-table { width: 100%; }
+.ranker-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 54px 72px;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+  transition: background 0.1s;
+}
+.ranker-row:last-child { border-bottom: none; }
+.ranker-row:hover { background: #ffffff04; }
+.ranker-row.header {
+  padding: 6px 20px;
+  font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase;
+  border-bottom: 1px solid var(--border2);
+  background: #0d1119;
+}
+.r-rank { font-size: 11px; color: var(--muted); text-align: center; font-family: 'Rajdhani', sans-serif; }
+.r-name { font-size: 13px; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-class {
+  font-size: 11px; font-weight: 700; text-align: center;
+  padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+}
+.r-class.tank   { color: var(--tank);   background: #4d9fff18; }
+.r-class.air    { color: var(--air);    background: #3de8a018; }
+.r-class.rocket { color: var(--rocket); background: #ffaa3318; }
+.r-class.unknown { color: var(--muted); background: var(--bg3); }
+.r-power {
+  text-align: right; font-family: 'Rajdhani', sans-serif;
+  font-size: 14px; font-weight: 600; color: #c4aaff;
+}
+.r-power.actual { color: var(--accent2); }
+
+/* ── 実測バッジ ── */
+.actual-dot {
+  display: inline-block; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--accent2);
+  margin-right: 4px; vertical-align: middle;
+}
+
+/* ── 空・ローディング ── */
+.empty-state { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 13px; }
+.loader { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 32px; color: var(--muted); font-size: 13px; }
+.spin { width: 18px; height: 18px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── フッターメモ ── */
+.legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 0 4px; margin-top: 12px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.legend-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+/* ── エラートースト ── */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: #3a1020; border: 1px solid var(--danger);
+  border-radius: 8px; padding: 10px 20px;
+  font-size: 13px; color: var(--danger);
+  opacity: 0; transition: all 0.3s; pointer-events: none; z-index: 999;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- 認証 -->
+<div id="authScreen">
+  <div class="auth-box">
+    <div class="auth-icon">⚔️</div>
+    <div class="auth-title">LASTWAR</div>
+    <div class="auth-sub">招待コードを入力してください</div>
+    <input type="text" class="auth-input" id="authInput" placeholder="例: BxD-XXXX"
+      onkeydown="if(event.key==='Enter')doAuth()">
+    <div class="auth-err" id="authErr"></div>
+    <button class="auth-btn" onclick="doAuth()">ACCESS</button>
+  </div>
+</div>
+
+<!-- メイン -->
+<div class="wrap" id="mainWrap" style="display:none">
+  <div class="hdr">
+    <div class="hdr-top">
+      <div class="hdr-title">ALLIANCE SEARCH</div>
+    </div>
+    <div class="hdr-sub">連盟タグで指揮官を検索</div>
+    <div class="hdr-line"></div>
+  </div>
+
+  <div class="search-wrap">
+    <input type="text" class="search-input" id="searchInput"
+      placeholder="連盟タグを入力（例: BxD）"
+      oninput="onSearchInput()"
+      onkeydown="onSearchKey(event)"
+      autocomplete="off" autocapitalize="none" spellcheck="false">
+    <div class="search-icon">🔍</div>
+    <div class="suggest-list" id="suggestList"></div>
+  </div>
+
+  <div id="result">
+    <div class="alliance-card">
+      <div class="alliance-card-top">
+        <div class="alliance-tag-big" id="res-tag">—</div>
+        <div class="alliance-zone-badge" id="res-zone">—</div>
+        <div class="alliance-ranker-count"><span id="res-count">0</span> 人</div>
+      </div>
+      <div class="ranker-table">
+        <div class="ranker-row header">
+          <div>#</div><div>指揮官名</div><div style="text-align:center">兵科</div><div style="text-align:right">推定1軍</div>
+        </div>
+        <div id="rankerBody"></div>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>実測値あり（緑）</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#c4aaff"></div>推定値（紫）</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--tank)"></div>戦車</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--air)"></div>航空</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--rocket)"></div>ロケラン</div>
+    </div>
+  </div>
+
+  <div id="loadingState" style="display:none">
+    <div class="loader"><div class="spin"></div>データ取得中...</div>
+  </div>
+
+  <div id="emptyState" style="display:none">
+    <div class="empty-state">該当する連盟が見つかりませんでした</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// ⚠️ GASデプロイ後にここを書き換えてください
+// ============================================================
+const GAS_URL = '★ここにGASデプロイURLを貼り付け★';
+// ============================================================
+const MASTER_PW = 'Kanikaf2026BxD';
+
+let allRankers = [];       // BI_指揮官1軍推定
+let allHeroRankers = [];   // BI_指揮官1軍推定_英雄総
+let growthConfig = { startDate: '2025/05/25', weeklyGrowth: 0.5 };
+let heroTypeOffsets = {};
+let alliances = [];        // { tag, zone } のリスト（サジェスト用）
+let searchTimer = null;
+
+// ---- 認証 ----
+function getUID() {
+  let uid = localStorage.getItem('lw_uid');
+  if (!uid) { uid = 'u-' + Math.random().toString(36).substr(2, 9) + '-' + Date.now(); localStorage.setItem('lw_uid', uid); }
+  return uid;
+}
+async function doAuth() {
+  const code = document.getElementById('authInput').value.trim();
+  if (!code) return;
+  const errEl = document.getElementById('authErr');
+  errEl.textContent = '';
+  try {
+    const res = await fetch(`${GAS_URL}?action=auth&code=${encodeURIComponent(code)}&uid=${getUID()}`);
+    const j = await res.json();
+    if (j.status === 'ok') {
+      localStorage.setItem('lw_code', code);
+      document.getElementById('authScreen').style.display = 'none';
+      document.getElementById('mainWrap').style.display = 'block';
+      await loadData();
+    } else {
+      errEl.textContent = j.message || '無効なコードです';
+    }
+  } catch (e) { errEl.textContent = '接続エラー: ' + e.message; }
+}
+async function initAuth() {
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('master') === MASTER_PW) {
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('mainWrap').style.display = 'block';
+    await loadData(); return;
+  }
+  const saved = localStorage.getItem('lw_code');
+  if (saved) {
+    try {
+      const res = await fetch(`${GAS_URL}?action=auth&code=${encodeURIComponent(saved)}&uid=${getUID()}`);
+      const j = await res.json();
+      if (j.status === 'ok') {
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('mainWrap').style.display = 'block';
+        await loadData(); return;
+      }
+    } catch (e) {}
+  }
+  document.getElementById('authScreen').style.display = 'flex';
+}
+
+// ---- データ取得 ----
+async function fetchSheet(name) {
+  const res = await fetch(`${GAS_URL}?sheet=${encodeURIComponent(name)}`);
+  return await res.json();
+}
+async function loadData() {
+  try {
+    const [rankers, heroRankers, cfg, offsets] = await Promise.all([
+      fetchSheet('BI_指揮官1軍推定'),
+      fetchSheet('BI_指揮官1軍推定_英雄総'),
+      fetch(`${GAS_URL}?action=getConfig`).then(r => r.json()),
+      fetch(`${GAS_URL}?action=getOffsets`).then(r => r.json()),
+    ]);
+    allRankers = Array.isArray(rankers) ? rankers : [];
+    allHeroRankers = Array.isArray(heroRankers) ? heroRankers : [];
+    growthConfig = cfg || growthConfig;
+    heroTypeOffsets = offsets || {};
+
+    // サジェスト用に連盟タグ一覧を構築（戦域付き）
+    const tagMap = {};
+    allRankers.forEach(r => {
+      const tag = String(r['連盟名'] || '').trim();
+      const zone = String(r['戦域'] || '').trim();
+      if (tag && !tagMap[tag]) tagMap[tag] = zone;
+    });
+    alliances = Object.entries(tagMap).map(([tag, zone]) => ({ tag, zone })).sort((a, b) => a.tag.localeCompare(b.tag));
+  } catch (e) { showToast('データ取得エラー: ' + e.message); }
+}
+
+// ---- 成長補正 ----
+function calcGrowthBonus(heroClass, recordedAt) {
+  const startStr = (() => {
+    if (!recordedAt) return '2025/05/25';
+    if (String(recordedAt).match(/^\d{4}\/\d{2}\/\d{2}$/)) return recordedAt;
+    const d = new Date(recordedAt);
+    if (!isNaN(d)) return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+    return '2025/05/25';
+  })();
+  let thursdays = 0;
+  const d = new Date(startStr);
+  d.setDate(d.getDate() + 7);
+  while (d <= new Date()) {
+    if (d.getDay() === 4) {
+      const threshold = new Date(d); threshold.setHours(11, 0, 0, 0);
+      if (new Date() >= threshold) thursdays++;
+    }
+    d.setDate(d.getDate() + 7);
+  }
+  const weekly = thursdays * (growthConfig.weeklyGrowth || 0.5);
+  const gameNow = new Date(); gameNow.setHours(gameNow.getHours() - 11);
+  const gameNowStr = `${gameNow.getFullYear()}/${String(gameNow.getMonth()+1).padStart(2,'0')}/${String(gameNow.getDate()).padStart(2,'0')}`;
+  const offsetData = heroTypeOffsets._raw || [];
+  let offset = 0;
+  offsetData.forEach(o => { if (o.date > startStr && o.date <= gameNowStr && o.type === heroClass) offset += o.val; });
+  return Math.round((weekly + offset) * 10) / 10;
+}
+
+// ---- 検索・サジェスト ----
+function onSearchInput() {
+  const q = document.getElementById('searchInput').value.trim().toUpperCase();
+  clearTimeout(searchTimer);
+  hideSuggest();
+  if (!q) { hideResult(); return; }
+  const matched = alliances.filter(a => a.tag.toUpperCase().includes(q)).slice(0, 8);
+  if (matched.length > 0) showSuggest(matched);
+  searchTimer = setTimeout(() => {
+    if (matched.length === 1 && matched[0].tag.toUpperCase() === q) showResult(matched[0].tag);
+  }, 400);
+}
+function onSearchKey(e) {
+  if (e.key === 'Enter') {
+    const q = document.getElementById('searchInput').value.trim();
+    hideSuggest();
+    if (q) showResult(q);
+  }
+}
+function showSuggest(list) {
+  const el = document.getElementById('suggestList');
+  el.innerHTML = list.map(a =>
+    `<div class="suggest-item" onclick="selectSuggest('${a.tag}')">
+      <span class="sug-tag">${a.tag}</span>
+      <span class="sug-zone">${a.zone ? '#' + a.zone : ''}</span>
+    </div>`
+  ).join('');
+  el.style.display = 'block';
+}
+function hideSuggest() { document.getElementById('suggestList').style.display = 'none'; }
+function selectSuggest(tag) {
+  document.getElementById('searchInput').value = tag;
+  hideSuggest();
+  showResult(tag);
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) hideSuggest();
+});
+
+// ---- 結果表示 ----
+function showResult(tag) {
+  const tagUpper = tag.trim().toUpperCase();
+  const rankers = allRankers.filter(r => String(r['連盟名'] || '').trim().toUpperCase() === tagUpper);
+  const heroRankers = allHeroRankers.filter(r =>
+    String(r['連盟タグ'] || r['連盟名'] || '').trim().toUpperCase() === tagUpper
+  );
+
+  document.getElementById('loadingState').style.display = 'none';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'none';
+
+  if (rankers.length === 0 && heroRankers.length === 0) {
+    document.getElementById('emptyState').style.display = 'block';
+    return;
+  }
+
+  // 指揮官を合成（1軍推定優先、英雄総はサブ）
+  const items = [];
+  rankers.forEach(r => {
+    const actual = parseFloat(r['1軍実測値(M)']);
+    const base = (actual > 0) ? actual : (parseFloat(r['推定戦力数値(M)']) || 0);
+    const bonus = base > 0 ? calcGrowthBonus(r['兵科'], r['実測記録日']) : 0;
+    const adjusted = base > 0 ? Math.round((base + bonus) * 10) / 10 : null;
+    const hasActual = actual > 0;
+    items.push({
+      name: String(r['指揮官名'] || ''),
+      cls: String(r['兵科'] || ''),
+      power: adjusted || parseFloat(r['1軍推定戦力(M)']) || 0,
+      powerStr: adjusted ? adjusted + 'M' : (r['1軍推定戦力(M)'] ? r['1軍推定戦力(M)'] + 'M' : '—'),
+      hasActual,
+      source: 'main'
+    });
+  });
+  const mainNames = new Set(items.map(i => i.name));
+  heroRankers.forEach(r => {
+    if (mainNames.has(String(r['指揮官名'] || ''))) return;
+    const base = parseFloat(r['1軍推定戦力(M)※参考値']) || 0;
+    const bonus = base > 0 ? calcGrowthBonus(r['兵科'], r['実測記録日']) : 0;
+    const adjusted = base > 0 ? Math.round((base + bonus) * 10) / 10 : null;
+    items.push({
+      name: String(r['指揮官名'] || ''),
+      cls: String(r['兵科'] || ''),
+      power: adjusted || base || 0,
+      powerStr: adjusted ? adjusted + 'M' : (base ? base + 'M' : '—'),
+      hasActual: false,
+      source: 'hero'
+    });
+  });
+  items.sort((a, b) => b.power - a.power);
+
+  const zone = rankers[0] ? String(rankers[0]['戦域'] || '') : '';
+  document.getElementById('res-tag').textContent = tag.trim().toUpperCase();
+  document.getElementById('res-zone').textContent = zone ? '#' + zone + ' 戦域' : '—';
+  document.getElementById('res-count').textContent = items.length;
+
+  function clsStyle(c) {
+    if (!c) return 'unknown';
+    if (c.includes('戦車')) return 'tank';
+    if (c.includes('航空')) return 'air';
+    if (c.includes('ロケラン')) return 'rocket';
+    return 'unknown';
+  }
+
+  document.getElementById('rankerBody').innerHTML = items.map((r, i) =>
+    `<div class="ranker-row">
+      <div class="r-rank">${i + 1}</div>
+      <div class="r-name">${r.name || '—'}</div>
+      <div class="r-class ${clsStyle(r.cls)}">${r.cls || '—'}</div>
+      <div class="r-power${r.hasActual ? ' actual' : ''}">
+        ${r.hasActual ? '<span class="actual-dot"></span>' : ''}${r.powerStr}
+      </div>
+    </div>`
+  ).join('') || '<div class="empty-state">データなし</div>';
+
+  document.getElementById('result').style.display = 'block';
+  // アニメーションリセット
+  const el = document.getElementById('result');
+  el.style.animation = 'none';
+  requestAnimationFrame(() => { el.style.animation = ''; });
+}
+
+function hideResult() {
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'none';
+}
+
+// ---- トースト ----
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+initAuth();
+</script>
+</body>
+</html>
